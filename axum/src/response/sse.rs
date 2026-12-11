@@ -690,8 +690,11 @@ impl<S> KeepAliveStream<S> {
 
     fn reset(self: Pin<&mut Self>) {
         let this = self.project();
-        this.alive_timer
-            .reset(tokio::time::Instant::now() + this.keep_alive.max_interval);
+        let interval = this.keep_alive.max_interval;
+        let deadline = tokio::time::Instant::now()
+            .checked_add(interval)
+            .unwrap_or_else(|| tokio::time::sleep(interval).deadline());
+        this.alive_timer.reset(deadline);
     }
 }
 
@@ -901,6 +904,19 @@ mod tests {
         assert_eq!(stream.chunk_text().await.unwrap(), ":raw two\n\n");
 
         assert!(stream.chunk_text().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn keep_alive_does_not_overflow_for_large_intervals() {
+        let event = Event::default().data("message");
+        let stream = stream::iter([Ok::<_, Infallible>(event)]);
+        let response = Sse::new(stream)
+            .keep_alive(KeepAlive::new().interval(Duration::MAX))
+            .into_response();
+        let mut body = response.into_body().into_data_stream();
+
+        assert_eq!(body.next().await.unwrap().unwrap(), "data: message\n\n");
+        assert!(body.next().await.is_none());
     }
 
     #[tokio::test(start_paused = true)]

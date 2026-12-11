@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 # Unreleased
 
+- **fixed:** SSE keep-alive no longer panics when the interval overflows the timer deadline.
 - **fixed:** `Path` and `InnerPath` return an error instead of panicking when a
   key-value pair contains an unsupported tuple or array value.
 - **breaking:** `tower-log` is no longer a default feature. Enable it explicitly to keep
